@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
-import { Activity, ArrowRight, BarChart3, Lock, MapPin, Navigation, ShieldCheck, User, UserPlus, Info } from 'lucide-react';
+import { ArrowRight, BarChart3, Lock, Navigation, ShieldCheck, User, UserPlus, Info } from 'lucide-react';
 
 const FloodCommandMap = lazy(() => import('../components/FloodCommandMap').then((module) => ({ default: module.FloodCommandMap })));
 const MonsoonCanvas = lazy(() => import('../components/FloodCommandMap').then((module) => ({ default: module.MonsoonCanvas })));
@@ -35,24 +35,16 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <main className="command-screen relative isolate flex min-h-svh items-center justify-center overflow-hidden px-4 py-20 text-slate-100 sm:px-6">
+    <main className="command-screen relative isolate flex min-h-svh items-center justify-center overflow-x-hidden px-4 py-5 text-slate-100 sm:px-6 sm:py-4">
       <div className="absolute inset-0 z-0 bg-[#07111f]" aria-hidden="true" />
       <Suspense fallback={null}><FloodCommandMap /></Suspense>
       <div className="command-vignette absolute inset-0 z-[1]" aria-hidden="true" />
       <Suspense fallback={null}><MonsoonCanvas /></Suspense>
 
-      <div className="telemetry-pill absolute left-1/2 top-5 z-20 flex -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-full border border-white/10 bg-slate-950/75 px-4 py-2 text-[10px] font-semibold tracking-[.13em] text-slate-200 shadow-lg backdrop-blur-md sm:text-[11px]">
-        <span className="live-dot" aria-hidden="true" /> LIVE MONSOON TELEMETRY: ACTIVE <span className="text-slate-500">|</span> BENGALURU
-      </div>
-      <aside className="radar-widget absolute right-5 top-5 z-20 hidden items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/55 p-3 backdrop-blur-md sm:flex" aria-label="Live tactical coordinates">
-        <div className="radar-scope" aria-hidden="true"><span /><i /></div>
-        <div><div className="mb-1 flex items-center gap-1 text-[9px] font-bold tracking-[.16em] text-cyan-300"><MapPin size={11} /> TACTICAL FIX</div><p className="font-mono text-[10px] text-slate-200">12°58&apos;17&quot;N<br />77°35&apos;40&quot;E</p></div>
-      </aside>
 
-      <section className="relative z-10 my-auto w-full max-w-[440px] animate-screen-enter">
-        <div className="mb-4 flex items-center justify-center gap-2 text-[9px] font-semibold tracking-[.2em] text-slate-300/85"><Activity size={12} className="text-emerald-400" /> RESPONSE NETWORK ONLINE <span className="text-slate-500">/</span> BBMP COMMAND</div>
-        <div className="rounded-2xl border border-cyan-300/20 bg-slate-950/80 p-5 shadow-[0_28px_100px_rgba(0,0,0,.62),0_0_45px_rgba(14,165,233,.08)] backdrop-blur-xl sm:p-7">
-          <header className="mb-5 text-center">
+      <section className="relative z-10 my-auto w-full max-w-lg animate-screen-enter">
+        <div className="rounded-2xl border border-cyan-300/20 bg-slate-950/75 p-4 shadow-[0_28px_100px_rgba(0,0,0,.62),0_0_45px_rgba(14,165,233,.08)] backdrop-blur-xl sm:p-5 lg:p-8">
+          <header className="mb-4 text-center">
             <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full border border-cyan-200/35 bg-gradient-to-br from-sky-500/30 to-blue-700/30 text-cyan-200 shadow-[0_0_30px_rgba(34,211,238,.28)]"><ShieldCheck size={24} strokeWidth={1.7} /></div>
             <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-950/50 px-3 py-1 text-[10px] font-medium text-cyan-200"><span className="size-1.5 shrink-0 rounded-full bg-cyan-300" /> Bengaluru 3D Pluvial Flood &amp; Emergency Routing</div>
             <h1 className="text-balance text-[26px] font-semibold tracking-tight text-white sm:text-[29px]">Bengaluru Flood Command</h1>
