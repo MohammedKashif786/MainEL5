@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { Marker } from 'maplibre-gl';
+import { LoginCityScene } from './LoginCityScene';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 maplibregl.setWorkerUrl(mapWorkerUrl);
@@ -29,16 +30,35 @@ function markerElement(className: string, content: string) {
 
 export function FloodCommandMap() {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [webglUnavailable, setWebglUnavailable] = React.useState(false);
   useEffect(() => {
     if (!hostRef.current) return;
+    try {
+      const probe = document.createElement('canvas');
+      const context = probe.getContext('webgl2');
+      if (!context) {
+        setWebglUnavailable(true);
+        return;
+      }
+      context.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const map = new maplibregl.Map({
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
       container: hostRef.current,
       style: 'https://tiles.openfreemap.org/styles/dark',
       center: [77.6245, 12.9352], zoom: 15.6, pitch: 60, bearing: -20,
       interactive: false, attributionControl: false,
       fadeDuration: reduced ? 0 : 300,
-    });
+      });
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     const markers: Marker[] = [];
     let frame = 0;
@@ -111,6 +131,14 @@ export function FloodCommandMap() {
     });
     return () => { cancelAnimationFrame(frame); markers.forEach((marker) => marker.remove()); map.remove(); };
   }, []);
+  if (webglUnavailable) {
+    return (
+      <div className="absolute inset-0 overflow-hidden bg-[#07111f]" aria-hidden="true">
+        <div className="h-full w-full opacity-40 [filter:brightness(.58)_saturate(.7)]"><LoginCityScene /></div>
+        <div className="absolute inset-0 bg-[#07111f]/55" />
+      </div>
+    );
+  }
   return <div className="absolute inset-0" aria-hidden="true"><div ref={hostRef} className="h-full w-full" /></div>;
 }
 

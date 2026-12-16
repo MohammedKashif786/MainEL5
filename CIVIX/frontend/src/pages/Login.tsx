@@ -1,10 +1,8 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
+import { FloodCommandMap, MonsoonCanvas } from '../components/FloodCommandMap';
 import { ArrowRight, BarChart3, Lock, Navigation, ShieldCheck, User, UserPlus, Info } from 'lucide-react';
-
-const FloodCommandMap = lazy(() => import('../components/FloodCommandMap').then((module) => ({ default: module.FloodCommandMap })));
-const MonsoonCanvas = lazy(() => import('../components/FloodCommandMap').then((module) => ({ default: module.MonsoonCanvas })));
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -37,9 +35,9 @@ export const Login: React.FC = () => {
   return (
     <main className="command-screen relative isolate flex min-h-svh items-center justify-center overflow-x-hidden px-4 py-5 text-slate-100 sm:px-6 sm:py-4">
       <div className="absolute inset-0 z-0 bg-[#07111f]" aria-hidden="true" />
-      <Suspense fallback={null}><FloodCommandMap /></Suspense>
+      <FloodCommandMap />
       <div className="command-vignette absolute inset-0 z-[1]" aria-hidden="true" />
-      <Suspense fallback={null}><MonsoonCanvas /></Suspense>
+      <MonsoonCanvas />
 
 
       <section className="relative z-10 my-auto w-full max-w-lg animate-screen-enter">
