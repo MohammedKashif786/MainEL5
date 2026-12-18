@@ -1,8 +1,20 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
-import { FloodCommandMap, MonsoonCanvas } from '../components/FloodCommandMap';
-import { ArrowRight, BarChart3, Lock, Navigation, ShieldCheck, User, UserPlus, Info } from 'lucide-react';
+import {
+  ShieldAlert,
+  Lock,
+  User,
+  ArrowRight,
+  Info,
+  Navigation,
+  BarChart3,
+  UserPlus,
+} from 'lucide-react';
+
+const LoginThreeScene = lazy(() =>
+  import('../components/LoginThreeScene').then((m) => ({ default: m.LoginThreeScene }))
+);
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -13,66 +25,282 @@ export const Login: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loginSuccess, setLoginSuccess] = useState(false);
+  const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault(); setError(null); setLoading(true);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
     try {
-      const result = mode === 'login'
-        ? await authService.login(username, password)
-        : await authService.register(fullName, username, password, selectedRole);
-      navigate(result.user.role === 'admin' ? '/admin/live-risk-map' : '/driver/routing');
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Authentication failed.');
-    } finally { setLoading(false); }
+      const res =
+        mode === 'login'
+          ? await authService.login(username, password)
+          : await authService.register(fullName, username, password, selectedRole);
+
+      const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      setLoginSuccess(true);
+      if (!prefersReduced) {
+        await new Promise((r) => setTimeout(r, 520));
+      }
+
+      if (res.user.role === 'admin') {
+        navigate('/admin/live-risk-map');
+      } else {
+        navigate('/driver/routing');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Authentication failed.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const setPortal = (role: 'admin' | 'driver') => { setSelectedRole(role); setError(null); };
-  const setAuthMode = (next: 'login' | 'register') => {
-    setMode(next); setError(null);
-    if (next === 'register') { setFullName(''); setUsername(''); setPassword(''); setSelectedRole('driver'); }
+  const selectPortal = (role: 'admin' | 'driver') => {
+    setSelectedRole(role);
+    setError(null);
+  };
+
+  const switchMode = (newMode: 'login' | 'register') => {
+    setMode(newMode);
+    setError(null);
+    if (newMode === 'register') {
+      setFullName('');
+      setUsername('');
+      setPassword('');
+      setSelectedRole('driver');
+    } else {
+      selectPortal(selectedRole);
+    }
+  };
+
+  const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -y * 4.5, ry: x * 5.5 });
   };
 
   return (
-    <main className="command-screen relative isolate flex min-h-svh items-center justify-center overflow-x-hidden px-4 py-5 text-slate-100 sm:px-6 sm:py-4">
-      <div className="absolute inset-0 z-0 bg-[#07111f]" aria-hidden="true" />
-      <FloodCommandMap />
-      <div className="command-vignette absolute inset-0 z-[1]" aria-hidden="true" />
-      <MonsoonCanvas />
+    <div
+      className="min-h-screen relative flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 overflow-hidden"
+      style={{
+        background: 'linear-gradient(180deg, #3A6EA5 0%, #9DB9CC 58%, #2B3945 100%)',
+      }}
+    >
+      {/* Lazy-Loaded Three.js 3D Bengaluru City Digital Twin */}
+      <Suspense fallback={null}>
+        <LoginThreeScene loginSuccess={loginSuccess} />
+      </Suspense>
 
+      {/* Soft Dark-Slate Vignette Behind Card for High Contrast */}
+      <div
+        className="fixed inset-0 z-[1] pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 52%, rgba(15, 23, 42, 0.36) 0%, rgba(15, 23, 42, 0.14) 42%, rgba(15, 23, 42, 0.0) 75%)',
+        }}
+        aria-hidden="true"
+      />
 
-      <section className="relative z-10 my-auto w-full max-w-lg animate-screen-enter">
-        <div className="rounded-2xl border border-cyan-300/20 bg-slate-950/75 p-4 shadow-[0_28px_100px_rgba(0,0,0,.62),0_0_45px_rgba(14,165,233,.08)] backdrop-blur-xl sm:p-5 lg:p-8">
-          <header className="mb-4 text-center">
-            <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full border border-cyan-200/35 bg-gradient-to-br from-sky-500/30 to-blue-700/30 text-cyan-200 shadow-[0_0_30px_rgba(34,211,238,.28)]"><ShieldCheck size={24} strokeWidth={1.7} /></div>
-            <div className="mb-2 inline-flex max-w-full items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-950/50 px-3 py-1 text-[10px] font-medium text-cyan-200"><span className="size-1.5 shrink-0 rounded-full bg-cyan-300" /> Bengaluru 3D Pluvial Flood &amp; Emergency Routing</div>
-            <h1 className="text-balance text-[26px] font-semibold tracking-tight text-white sm:text-[29px]">Bengaluru Flood Command</h1>
-            <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-slate-400">{mode === 'login' ? 'Sign in to Authority or Driver portal, or register a new account' : 'Register a new Driver / Customer or Authority account'}</p>
-          </header>
-
-          <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-white/[.07] bg-slate-900/90 p-1" role="tablist" aria-label="Account access mode">
-            <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => setAuthMode('login')} className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${mode === 'login' ? 'bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-lg shadow-blue-950/50' : 'text-slate-400 hover:text-white'}`}>Sign In</button>
-            <button type="button" role="tab" aria-selected={mode === 'register'} onClick={() => setAuthMode('register')} className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${mode === 'register' ? 'bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-lg shadow-blue-950/50' : 'text-slate-400 hover:text-white'}`}><UserPlus size={14} /> Register</button>
-          </div>
-
-          <div className="mb-4 grid grid-cols-2 gap-2.5" aria-label="Choose a portal">
-            <button type="button" aria-pressed={selectedRole === 'admin'} onClick={() => setPortal('admin')} className={`rounded-xl border p-3 text-left transition-all ${selectedRole === 'admin' ? 'border-cyan-300/75 bg-cyan-950/45 shadow-[0_0_20px_rgba(34,211,238,.12)]' : 'border-slate-700/80 bg-slate-900/60 hover:border-slate-500'}`}>
-              <span className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-white"><BarChart3 size={15} className={selectedRole === 'admin' ? 'text-cyan-300' : 'text-slate-400'} /> Authority</span><span className="block text-[11px] leading-relaxed text-slate-400">Live 3D Risk Map, Drainage &amp; Routing</span>
-            </button>
-            <button type="button" aria-pressed={selectedRole === 'driver'} onClick={() => setPortal('driver')} className={`rounded-xl border p-3 text-left transition-all ${selectedRole === 'driver' ? 'border-cyan-300/75 bg-cyan-950/45 shadow-[0_0_20px_rgba(34,211,238,.12)]' : 'border-slate-700/80 bg-slate-900/60 hover:border-slate-500'}`}>
-              <span className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-white"><Navigation size={15} className={selectedRole === 'driver' ? 'text-cyan-300' : 'text-slate-400'} /> Driver / Customer</span><span className="block text-[11px] leading-relaxed text-slate-400">Live Optimal Emergency Navigation</span>
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-            {mode === 'register' && <div><label htmlFor="full-name" className="mb-1.5 block text-xs font-medium text-slate-300">Full Name</label><input id="full-name" autoComplete="name" required value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Enter your full name" className="command-input w-full rounded-lg border border-slate-700/80 bg-slate-900/75 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500" /></div>}
-            <div><label htmlFor="username" className="mb-1.5 block text-xs font-medium text-slate-300">Username</label><div className="relative"><User size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" /><input id="username" autoComplete="username" required value={username} onChange={(event) => setUsername(event.target.value)} placeholder={mode === 'register' ? 'Choose a username (min 3 chars)' : 'Enter username'} className="command-input w-full rounded-lg border border-slate-700/80 bg-slate-900/75 py-2.5 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-500" /></div></div>
-            <div><label htmlFor="password" className="mb-1.5 block text-xs font-medium text-slate-300">Password</label><div className="relative"><Lock size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" /><input id="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === 'register' ? 'Choose a password (min 4 chars)' : 'Enter password'} className="command-input w-full rounded-lg border border-slate-700/80 bg-slate-900/75 py-2.5 pl-10 pr-3.5 text-sm text-white placeholder:text-slate-500" /></div></div>
-            {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-400/25 bg-red-950/60 px-3 py-2.5 text-xs leading-relaxed text-red-200"><Info size={15} className="mt-0.5 shrink-0" />{error}</div>}
-            <button type="submit" disabled={loading} className="mt-1 flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 to-sky-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-950/60 transition-all hover:brightness-110 focus-visible:outline-cyan-300 disabled:cursor-wait disabled:opacity-60">{loading ? (mode === 'login' ? 'Authenticating…' : 'Creating Account…') : mode === 'login' ? `Enter ${selectedRole === 'admin' ? 'Authority' : 'Driver'} Portal` : `Register as ${selectedRole === 'admin' ? 'Authority' : 'Driver'}`}<ArrowRight size={16} /></button>
-          </form>
-          <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-slate-500"><span className="size-1.5 rounded-full bg-emerald-400" /> Secure emergency response access</div>
+      {/* Header Branding */}
+      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center relative z-10 animate-screen-enter">
+        <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0B5FFF] to-[#38BDF8] flex items-center justify-center text-white shadow-xl shadow-sky-500/30 mb-3.5">
+          <ShieldAlert className="w-8 h-8" />
         </div>
-      </section>
-    </main>
+        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-slate-900/65 backdrop-blur-md border border-sky-300/30 text-[11px] font-extrabold text-sky-300 mb-2 shadow-xs">
+          <span className="w-2 h-2 rounded-full bg-[#14B8A6]" />
+          <span>Bengaluru 3D Pluvial Flood &amp; Emergency Routing</span>
+        </div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow-sm">
+          Bengaluru Flood Command
+        </h1>
+        <p className="mt-1 text-xs sm:text-sm text-sky-100/90 font-medium">
+          {mode === 'login'
+            ? 'Sign in to Authority or Driver portal, or register a new account'
+            : 'Register a new Driver / Customer or Authority account'}
+        </p>
+      </div>
+
+      {/* Floating Dark Frosted-Glass Sign-In Card with Tilt-on-Hover */}
+      <div
+        className="mt-6 sm:mx-auto sm:w-full sm:max-w-md relative z-10 animate-screen-enter"
+        style={{ perspective: '1200px' }}
+      >
+        <div
+          onMouseMove={handleCardMouseMove}
+          onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
+          style={{
+            background: 'rgba(15, 23, 42, 0.72)',
+            backdropFilter: 'blur(20px) saturate(1.4)',
+            WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+            border: '1px solid rgba(148, 163, 184, 0.28)',
+            borderRadius: '24px',
+            boxShadow:
+              '0 24px 60px rgba(2, 6, 23, 0.55), 0 4px 16px rgba(11, 95, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.15)',
+            transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+            transition: 'transform 180ms ease-out',
+          }}
+          className="py-7 px-6 sm:px-8 text-slate-100"
+        >
+          {/* Sign In / Register Mode Switcher */}
+          <div className="grid grid-cols-2 gap-1 bg-slate-800/80 p-1 rounded-xl mb-5 text-xs font-bold border border-slate-700/80">
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className={`py-2 rounded-lg transition-all cursor-pointer ${
+                mode === 'login'
+                  ? 'bg-gradient-to-r from-[#0B5FFF] to-[#38BDF8] text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('register')}
+              className={`py-2 rounded-lg flex items-center justify-center space-x-1 transition-all cursor-pointer ${
+                mode === 'register'
+                  ? 'bg-gradient-to-r from-[#0B5FFF] to-[#38BDF8] text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Register</span>
+            </button>
+          </div>
+
+          {/* Role Selector Cards with Glow Ring */}
+          <div className="grid grid-cols-2 gap-3 mb-5">
+            <button
+              type="button"
+              onClick={() => selectPortal('admin')}
+              className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                selectedRole === 'admin'
+                  ? 'border-[#38BDF8] bg-sky-950/75 ring-4 ring-[#38BDF8]/25 shadow-md'
+                  : 'border-slate-700/80 bg-slate-800/55 hover:border-slate-500'
+              }`}
+            >
+              <div className="flex items-center space-x-2 mb-1">
+                <BarChart3
+                  className={`w-4 h-4 ${
+                    selectedRole === 'admin' ? 'text-[#38BDF8]' : 'text-slate-400'
+                  }`}
+                />
+                <span className="text-xs font-extrabold text-white">Authority</span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-snug">
+                Live 3D Risk Map, Drainage &amp; Routing
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectPortal('driver')}
+              className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                selectedRole === 'driver'
+                  ? 'border-[#14B8A6] bg-teal-950/70 ring-4 ring-[#14B8A6]/25 shadow-md'
+                  : 'border-slate-700/80 bg-slate-800/55 hover:border-slate-500'
+              }`}
+            >
+              <div className="flex items-center space-x-2 mb-1">
+                <Navigation
+                  className={`w-4 h-4 ${
+                    selectedRole === 'driver' ? 'text-[#14B8A6]' : 'text-slate-400'
+                  }`}
+                />
+                <span className="text-xs font-extrabold text-white">Driver / Customer</span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-snug">
+                Live Optimal Emergency Navigation
+              </p>
+            </button>
+          </div>
+
+          <form className="space-y-4" onSubmit={handleSubmit}>
+            {mode === 'register' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-200 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 border border-slate-700 rounded-xl bg-slate-900/80 text-sm text-white placeholder-slate-400 focus:border-[#38BDF8] focus:outline-none"
+                  placeholder="Enter your full name"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-slate-200 mb-1">Username</label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <User className="h-4 w-4 text-slate-400" />
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="block w-full pl-9 pr-3 py-2.5 border border-slate-700 rounded-xl bg-slate-900/80 text-sm text-white placeholder-slate-400 focus:border-[#38BDF8] focus:outline-none"
+                  placeholder={
+                    mode === 'register'
+                      ? 'Choose a username (min 3 chars)'
+                      : 'Enter username'
+                  }
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-200 mb-1">Password</label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Lock className="h-4 w-4 text-slate-400" />
+                </div>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="block w-full pl-9 pr-3 py-2.5 border border-slate-700 rounded-xl bg-slate-900/80 text-sm text-white placeholder-slate-400 focus:border-[#38BDF8] focus:outline-none"
+                  placeholder={
+                    mode === 'register'
+                      ? 'Choose a password (min 4 chars)'
+                      : 'Enter password'
+                  }
+                />
+              </div>
+            </div>
+
+            {error && (
+              <div className="bg-red-950/80 border border-red-500/40 text-red-200 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center">
+                <Info className="w-4 h-4 mr-2 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full flex justify-center items-center py-3 px-4 rounded-xl shadow-lg shadow-sky-500/25 text-sm font-extrabold text-white transition-all cursor-pointer disabled:opacity-60 bg-gradient-to-r from-[#0B5FFF] to-[#38BDF8] hover:brightness-110"
+            >
+              <span>
+                {loading
+                  ? mode === 'login'
+                    ? 'Authenticating...'
+                    : 'Creating Account...'
+                  : mode === 'login'
+                  ? `Enter ${selectedRole === 'admin' ? 'Authority' : 'Driver'} Portal`
+                  : `Register as ${selectedRole === 'admin' ? 'Authority' : 'Driver'}`}
+              </span>
+              <ArrowRight className="ml-2 w-4 h-4" />
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
   );
 };

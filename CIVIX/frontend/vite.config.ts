@@ -122,7 +122,4 @@ function localAuthPgPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), localAuthPgPlugin()],
-  server: {
-    allowedHosts: ['sb-6uuc2730fc08.vercel.run'],
-  },
 });
